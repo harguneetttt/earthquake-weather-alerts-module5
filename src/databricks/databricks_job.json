@@ -1,0 +1,59 @@
+{
+  "name": "Earthquake & Weather Alerts - Medallion Pipeline",
+  "description": "Hourly end-to-end USGS + Open-Meteo Bronze -> Silver -> Gold Delta Lake pipeline",
+  "schedule": {
+    "quartz_cron_expression": "0 0 * * * ?",
+    "timezone_id": "UTC",
+    "pause_status": "UNPAUSED"
+  },
+  "max_concurrent_runs": 1,
+  "tasks": [
+    {
+      "task_key": "01_bronze_ingest",
+      "description": "Fetch live USGS earthquake GeoJSON & Open-Meteo weather into Bronze Delta table",
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/<your-email>/earthquake-weather-platform/01_bronze_ingest",
+        "base_parameters": {
+          "catalog_name": "workspace",
+          "schema_name": "earthquake_weather",
+          "ingest_mode": "live_api",
+          "usgs_feed": "all_day",
+          "max_weather_lookups": "50"
+        }
+      }
+    },
+    {
+      "task_key": "02_silver_transform",
+      "description": "Clean, validate, quarantine invalid records, and MERGE deduplicated events into Silver",
+      "depends_on": [
+        {
+          "task_key": "01_bronze_ingest"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/<your-email>/earthquake-weather-platform/02_silver_transform",
+        "base_parameters": {
+          "catalog_name": "workspace",
+          "schema_name": "earthquake_weather"
+        }
+      }
+    },
+    {
+      "task_key": "03_gold_star_schema",
+      "description": "Build Star Schema dimensions, compound risk fact table, and regional mart in Gold",
+      "depends_on": [
+        {
+          "task_key": "02_silver_transform"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/<your-email>/earthquake-weather-platform/03_gold_star_schema",
+        "base_parameters": {
+          "catalog_name": "workspace",
+          "schema_name": "earthquake_weather"
+        }
+      }
+    }
+  ]
+}
+
